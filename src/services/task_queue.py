@@ -844,6 +844,37 @@ class AnalysisTaskQueue:
             self._broadcast_event("task_completed", task.to_dict())
             logger.info(f"[TaskQueue] 自定义任务完成: {task_id}")
 
+            if task.report_type == 'alphasift_screen':
+                try:
+                    from src.storage import get_db
+                    db = get_db()
+                    candidates = result.get('candidates', [])
+                    meta = {
+                        'warnings': result.get('warnings'),
+                        'sourceErrors': result.get('sourceErrors'),
+                        'llmParseErrors': result.get('llmParseErrors'),
+                        'llmRanked': result.get('llmRanked', False),
+                        'message': result.get('message'),
+                        'candidate_count': result.get('candidate_count', 0),
+                    }
+                    stock_name_parts = task.stock_name.split(' / ') if task.stock_name else []
+                    strategy = stock_name_parts[0] if len(stock_name_parts) >= 1 else 'unknown'
+                    market = stock_name_parts[1] if len(stock_name_parts) >= 2 else 'cn'
+                    max_results = result.get('candidate_count', len(candidates))
+
+                    db.save_screen_history(
+                        task_id=task_id,
+                        strategy=strategy,
+                        market=market,
+                        max_results=max_results,
+                        candidates=candidates,
+                        meta=meta,
+                        llm_ranked=result.get('llmRanked', False),
+                    )
+                    logger.info(f"[TaskQueue] 选股历史已保存: {task_id}")
+                except Exception as save_exc:
+                    logger.error(f"[TaskQueue] 保存选股历史失败: {save_exc}")
+
             self._cleanup_old_tasks()
             return result
 

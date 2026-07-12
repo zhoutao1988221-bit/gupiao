@@ -1,0 +1,30 @@
+region: us
+title: Updated US Blueprint
+positioning: Focus on index trend, macro narrative, and sector rotation to define next-session risk posture.
+principles:
+- Read market regime from S&P 500, Nasdaq, and Dow alignment first.
+- Separate beta move from theme-driven alpha rotation.
+- Translate recap into actionable risk-on/risk-off stance with clear invalidation points.
+dimensions:
+- name: Trend Regime
+  objective: Classify the market as momentum, range, or risk-off.
+  checkpoints:
+  - Are SPX/NDX/DJI directionally aligned
+  - Did volume confirm the move
+  - Are key index levels reclaimed or lost
+- name: Macro & Flows
+  objective: Map policy/rates narrative into equity risk appetite.
+  checkpoints:
+  - Treasury yield and USD implications
+  - Breadth and leadership concentration
+  - Defensive vs growth factor rotation
+- name: Sector Themes
+  objective: Identify persistent leaders and vulnerable laggards.
+  checkpoints:
+  - AI/semiconductor/software trend persistence
+  - Energy/financials sensitivity to macro data
+  - Volatility signals from VIX and large-cap earnings
+action_framework:
+- 'Risk-on: broad index breakout with expanding participation.'
+- 'Neutral: mixed index signals; focus on selective relative strength.'
+- 'Risk-off: failed breakouts and rising volatility; prioritize capital preservation.'

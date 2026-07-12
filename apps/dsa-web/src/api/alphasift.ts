@@ -236,6 +236,22 @@ export type AlphaSiftScreenTaskStatus = {
   result?: AlphaSiftScreenResponse | null;
 };
 
+export type AlphaSiftScreenHistoryItem = {
+  id: number;
+  taskId: string;
+  strategy: string;
+  market: string;
+  maxResults: number;
+  candidates: AlphaSiftCandidate[];
+  meta: Record<string, unknown>;
+  llmRanked: boolean;
+  createdAt: string;
+};
+
+export type AlphaSiftScreenHistoryListResponse = {
+  history: AlphaSiftScreenHistoryItem[];
+};
+
 export function notifyAlphaSiftConfigChanged(): void {
   window.dispatchEvent(new Event(ALPHASIFT_CONFIG_CHANGED_EVENT));
   notifySystemConfigChanged();
@@ -283,6 +299,23 @@ export const alphasiftApi = {
   async getScreenTask(taskId: string): Promise<AlphaSiftScreenTaskStatus> {
     const response = await apiClient.get<Record<string, unknown>>(`/api/v1/alphasift/screen/tasks/${encodeURIComponent(taskId)}`);
     return toCamelCase<AlphaSiftScreenTaskStatus>(response.data);
+  },
+
+  async getScreenHistory(payload: { strategy?: string; market?: string; days?: number; limit?: number } = {}): Promise<AlphaSiftScreenHistoryListResponse> {
+    const response = await apiClient.get<Record<string, unknown>>('/api/v1/alphasift/screen/history', {
+      params: {
+        strategy: payload.strategy,
+        market: payload.market,
+        days: payload.days ?? 30,
+        limit: payload.limit ?? 20,
+      },
+    });
+    return toCamelCase<AlphaSiftScreenHistoryListResponse>(response.data);
+  },
+
+  async getScreenHistoryDetail(recordId: number): Promise<AlphaSiftScreenHistoryItem> {
+    const response = await apiClient.get<Record<string, unknown>>(`/api/v1/alphasift/screen/history/${recordId}`);
+    return toCamelCase<AlphaSiftScreenHistoryItem>(response.data);
   },
 
   async getStrategies(): Promise<AlphaSiftStrategiesResponse> {

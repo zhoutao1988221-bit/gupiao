@@ -71,6 +71,21 @@ NEWSNOW_BASE_URL=https://newsnow.busiyi.world
 - `POST /sources/fetch-enabled`：fail-open 拉取全部启用源。
 - `GET /items?scope_type=market&market=cn&days=7`：查询资讯条目。
 
+- PATCH /sources/{source_id}：更新资讯源配置（支持部分字段更新）。
+- POST /sources/{source_id}/toggle：切换资讯源启用状态。
+- DELETE /sources/{source_id}：删除资讯源（保留已拉取的历史条目）。
+
+### Web 前端
+
+Web 端新增「热点新闻」页面（侧边栏导航，路由 /hot-news），提供完整的资讯源管理界面：
+
+- 资讯源列表：展示名称、类型、启用状态（可切换）、市场、抓取状态、最近拉取时间
+- 一键拉取所有启用源（调用 POST /sources/fetch-enabled）
+- 从内置模板创建源、新建自定义源（Drawer 表单，支持连接测试）
+- 编辑、删除资讯源
+- 新闻条目列表：支持关键字搜索、市场/范围筛选、分页浏览
+
+
 ## NewsNow 默认源
 
 NewsNow 不是 RSS，而是一个聚合热点平台。DSA 直接按 HTTP API 读取它的 JSON 返回，不需要 MCP：

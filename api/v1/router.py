@@ -22,7 +22,9 @@ from api.v1.endpoints import (
     health,
     history,
     intelligence,
+    pipeline,
     portfolio,
+    strategies,
     stocks,
     system_config,
     usage,
@@ -108,6 +110,18 @@ router.include_router(
     intelligence.router,
     prefix="/intelligence",
     tags=["Intelligence"]
+)
+
+router.include_router(
+    strategies.router,
+    prefix="/strategies",
+    tags=["Strategies"]
+)
+
+router.include_router(
+    pipeline.router,
+    prefix="/pipeline",
+    tags=["Pipeline"]
 )
 
 router.include_router(

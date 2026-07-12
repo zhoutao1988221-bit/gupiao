@@ -134,6 +134,8 @@ AlphaSift 侧已在 `ZhuLinsen/alphasift@9f522747caafd3c0b1ddb7e14d5cf44c8580b6c
 - `/api/v1/alphasift/screen`：调用适配层 `screen(..., use_llm=True)`，并在调用期间临时注入 DSA 已解析的 LLM 运行环境，同时向适配层传入结构化 LLM/DSA provider 配置；AlphaSift 在 LLM 前只消费轻量 DSA provider context，并优先通过 DSA 日线链路补齐 AlphaSift 因子特征，DSA 返回阶段对最终 Top 候选补新闻并复用已增强字段。适配层缺失或运行时异常返回 `424 + diagnostics` 并保留原始错误边界。
 - `/api/v1/alphasift/screen/tasks`：Web/桌面选股页使用的后台任务入口，提交后立即返回 `task_id`，实际选股在共享任务队列中继续执行，避免浏览器长请求被外部快照、行情、新闻或 LLM 延迟拖到超时。
 - `/api/v1/alphasift/screen/tasks/{task_id}`：查询后台选股任务状态。进行中返回 `pending/processing + progress/message`，完成后在 `result` 中返回与 `/screen` 相同的候选结构，失败时返回 `failed + error`；仅接受 `report_type=alphasift_screen` 的任务 ID，普通分析任务不会被误读为选股结果。
+- `/api/v1/alphasift/screen/history`：查询选股历史记录列表，支持按策略（`strategy`）、市场（`market`）、天数（`days`）和数量限制（`limit`）筛选；返回包含策略、市场、候选列表、元数据（警告/错误/LLM 状态）和创建时间的历史记录。
+- `/api/v1/alphasift/screen/history/{id}`：查询单条选股历史记录详情，返回完整的候选列表和元数据。
 
 ## 配置兼容边界（LLM / LiteLLM / Base URL）
 
@@ -195,6 +197,8 @@ AlphaSift 侧已在 `ZhuLinsen/alphasift@9f522747caafd3c0b1ddb7e14d5cf44c8580b6c
 - 选股页通过后台任务提交和状态轮询获取结果；任务 ID 会保存在当前浏览器 tab 的 `sessionStorage`，切换页面后返回选股页会继续恢复进度或最终结果。后端重启或任务被清理时，前端会提示任务不可恢复并允许重新运行。
 - 结果页展示运行 ID、样本数量、过滤后数量、LLM 是否重排、LLM 覆盖率和 DSA 增强计数；如果 AlphaSift 返回 warning/source error/LLM parse error 或 `llm_ranked=false`，页面会明确显示降级原因，避免把本地因子结果误展示成正常 LLM 判断；重复的快照源 fallback warning/source error 会在前端合并展示为一条“数据源降级”提示。
 - 展开候选时展示 AlphaSift 摘要、因子和 LLM 判断；若 DSA 已增强，还会展示 `DSA 增强摘要`、`DSA 新闻` 和 `DSA 增强提示`。
+- 选股结果历史记录：每次选股完成后会自动保存到本地 SQLite 数据库，页面会展示“选股历史记录”区域，显示最近的选股结果（策略、市场、返回数量、LLM 重排状态、时间），点击历史记录项可直接加载对应的选股结果；重新打开页面时历史记录会自动加载，服务重启或浏览器关闭后不会丢失。
+- 历史记录 API：`GET /api/v1/alphasift/screen/history` 查询历史列表（支持按策略、市场、天数筛选），`GET /api/v1/alphasift/screen/history/{id}` 查询单条历史详情。
 
 ## 桌面端说明
 

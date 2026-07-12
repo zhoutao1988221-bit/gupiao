@@ -1034,6 +1034,16 @@ class Config:
     enable_chip_distribution: bool = True
     # 东财接口补丁开关
     enable_eastmoney_patch: bool = False
+
+    # === 流水线阶段配置 ===
+    # 多维情报搜索开关（新闻、市场分析、风险排查等）
+    enable_intel_search: bool = True
+    # 社交舆情开关（美股 Reddit/Polymarket 舆情数据）
+    enable_social_sentiment: bool = False
+    # Agent分析开关（使用Agent模式进行深度分析，与传统路径互斥）
+    enable_agent_analysis: bool = False
+    # 通知推送开关（通过配置的渠道推送分析结果）
+    enable_notification: bool = True
     # 实时行情数据源优先级（逗号分隔）
     # 推荐顺序：tencent > akshare_sina > efinance > akshare_em > tushare
     # - tencent: 腾讯财经，有量比/换手率/市盈率等，单股查询稳定（推荐）
@@ -1981,6 +1991,11 @@ class Config:
             enable_chip_distribution=os.getenv('ENABLE_CHIP_DISTRIBUTION', 'true').lower() == 'true',
             # 东财接口补丁开关
             enable_eastmoney_patch=os.getenv('ENABLE_EASTMONEY_PATCH', 'false').lower() == 'true',
+            # 流水线阶段配置
+            enable_intel_search=os.getenv('ENABLE_INTEL_SEARCH', 'true').lower() == 'true',
+            enable_social_sentiment=os.getenv('ENABLE_SOCIAL_SENTIMENT', 'false').lower() == 'true',
+            enable_agent_analysis=os.getenv('ENABLE_AGENT_ANALYSIS', 'false').lower() == 'true',
+            enable_notification=os.getenv('ENABLE_NOTIFICATION', 'true').lower() == 'true',
             # 实时行情数据源优先级：
             # - tencent: 腾讯财经，有量比/换手率/PE/PB等，单股查询稳定（推荐）
             # - akshare_sina: 新浪财经，基本行情稳定，但无量比

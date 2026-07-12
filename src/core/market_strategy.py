@@ -2,7 +2,13 @@
 """Market strategy blueprints for CN/HK/US daily market recap."""
 
 from dataclasses import dataclass
+import logging
+from pathlib import Path
 from typing import List
+
+logger = logging.getLogger(__name__)
+
+_BLUEPRINTS_DIR = Path(__file__).resolve().parent.parent.parent / "strategies" / "market_blueprints"
 
 
 @dataclass(frozen=True)
@@ -229,14 +235,63 @@ KR_BLUEPRINT = MarketStrategyBlueprint(
     ],
 )
 
+_blueprint_cache: dict = {}
+
+def _load_blueprint_from_yaml(filepath):
+    """Load a single MarketStrategyBlueprint from a YAML file."""
+    import yaml
+    with open(filepath, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f)
+    if not isinstance(data, dict):
+        raise ValueError("Invalid blueprint file (expected YAML mapping): " + str(filepath))
+    required = ["region", "title", "positioning", "principles", "dimensions", "action_framework"]
+    missing = [k for k in required if k not in data]
+    if missing:
+        raise ValueError("Blueprint missing required fields: " + str(missing))
+    dimensions = [
+        StrategyDimension(
+            name=d["name"],
+            objective=d["objective"],
+            checkpoints=d.get("checkpoints", []),
+        )
+        for d in data["dimensions"]
+    ]
+    return MarketStrategyBlueprint(
+        region=data["region"],
+        title=data["title"],
+        positioning=data["positioning"],
+        principles=data["principles"],
+        dimensions=dimensions,
+        action_framework=data["action_framework"],
+    )
+
+def _load_all_blueprints():
+    """Load all market strategy blueprints from YAML files."""
+    if _blueprint_cache:
+        return _blueprint_cache
+    if not _BLUEPRINTS_DIR.is_dir():
+        logger.warning("Market blueprints directory not found: %s", _BLUEPRINTS_DIR)
+        return _blueprint_cache
+    for yaml_file in sorted(_BLUEPRINTS_DIR.glob("*.yaml")):
+        try:
+            bp = _load_blueprint_from_yaml(yaml_file)
+            _blueprint_cache[bp.region] = bp
+            logger.debug("Loaded market blueprint: %s from %s", bp.region, yaml_file.name)
+        except Exception as exc:
+            logger.warning("Failed to load market blueprint from %s: %s", yaml_file.name, exc)
+    return _blueprint_cache
+
+def reload_market_blueprints():
+    """Clear the blueprint cache so the next call reloads from YAML."""
+    _blueprint_cache.clear()
+
 def get_market_strategy_blueprint(region: str) -> MarketStrategyBlueprint:
     """Return strategy blueprint by market region."""
-    if region == "us":
-        return US_BLUEPRINT
-    if region == "hk":
-        return HK_BLUEPRINT
-    if region == "jp":
-        return JP_BLUEPRINT
-    if region == "kr":
-        return KR_BLUEPRINT
-    return CN_BLUEPRINT
+    blueprints = _load_all_blueprints()
+    if region in blueprints:
+        return blueprints[region]
+    if "cn" in blueprints:
+        return blueprints["cn"]
+    if blueprints:
+        return next(iter(blueprints.values()))
+    raise ValueError("No market strategy blueprint available for region: " + str(region))

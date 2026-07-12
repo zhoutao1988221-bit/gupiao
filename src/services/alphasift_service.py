@@ -3569,7 +3569,15 @@ def _normalize_candidates(raw: Any) -> List[Dict[str, Any]]:
                 break
     if not isinstance(items, list):
         return []
-    return [_normalize_candidate(item, index + 1) for index, item in enumerate(items)]
+    normalized = [_normalize_candidate(item, index + 1) for index, item in enumerate(items)]
+    seen_codes = set()
+    deduplicated = []
+    for item in normalized:
+        code = item.get("code", "")
+        if code and code not in seen_codes:
+            seen_codes.add(code)
+            deduplicated.append(item)
+    return deduplicated
 
 
 def _normalize_candidate(raw: Any, rank: int) -> Dict[str, Any]:

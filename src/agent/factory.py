@@ -237,6 +237,14 @@ def get_skill_manager(config=None):
     return copy.deepcopy(_SKILL_MANAGER_PROTOTYPE)
 
 
+def invalidate_skill_manager_cache() -> None:
+    """Clear the cached SkillManager prototype so the next ``get_skill_manager`` call rebuilds from disk."""
+    global _SKILL_MANAGER_PROTOTYPE
+    if _SKILL_MANAGER_PROTOTYPE is not None:
+        logger.info("[AgentFactory] SkillManager prototype cache invalidated")
+        _SKILL_MANAGER_PROTOTYPE = None
+
+
 def resolve_skill_prompt_state(config=None, skills: Optional[List[str]] = None) -> SkillPromptState:
     """Resolve active skills and prompt fragments for analyzer / agent entrypoints."""
     if config is None:

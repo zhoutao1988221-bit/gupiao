@@ -9,8 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 <!-- 新条目格式：- [类型] 描述（类型取值：新功能/改进/修复/文档/测试/chore）-->
+- [新功能] Web 端新增「热点新闻」导航页，支持管理 RSS/Atom/NewsNow 资讯源、手动一键拉取、浏览和检索历史新闻条目
+- [新功能] 情报源支持删除（DELETE）、更新（PATCH）和切换启用状态（POST toggle）三个新接口，repository 层补齐对应方法
 <!-- 每条独立一行追加到本段末尾，无需分类标题，合并时冲突最小 -->
 
+- [新功能] 新增一键启动器 启动.bat 与 scripts/launch.py，双击即启动 FastAPI 服务并在就绪后自动打开浏览器
+- [新功能] AlphaSift 选股结果支持自动持久化到本地数据库，新增选股历史记录展示区域和 API 端点，支持查看和加载历史选股结果
+- [新功能] 策略技能支持 Web 端增删改查：新增 /strategies 页面，可创建、编辑、删除、启停策略技能，内置策略也可编辑和删除
+- [新功能] 市场复盘蓝图从硬编码迁移为 YAML 配置，支持通过 API 查看和更新 CN/HK/US/JP/KR 五个区域的蓝图
+- [改进] SkillManager 缓存支持手动失效，策略变更后立即生效
 ## [3.25.0] - 2026-07-03
 
 ### 发布亮点

@@ -133,6 +133,42 @@ class IntelligenceService:
         except IntegrityError as exc:
             raise IntelligenceServiceError(f"intelligence source name already exists: {fields['name']}") from exc
 
+    def update_source(self, source_id: int, payload: Dict[str, Any]) -> Dict[str, Any]:
+        source = self.repo.get_source(source_id)
+        if source is None:
+            raise IntelligenceServiceError(f"Intelligence source not found: {source_id}")
+        existing = self._source_to_fields(source)
+        # Merge partial overrides on top of the existing normalized fields so
+        # validation sees the full, consistent source configuration.
+        merged = existing
+        for key, value in payload.items():
+            if value is not None:
+                merged[key] = value
+        fields = self._normalize_source_fields(merged)
+        self._validate_url(fields["url"])
+        try:
+            updated = self.repo.update_source(source_id, fields)
+        except IntegrityError as exc:
+            raise IntelligenceServiceError(f"intelligence source name already exists: {fields['name']}") from exc
+        if updated is None:
+            raise IntelligenceServiceError(f"Intelligence source not found: {source_id}")
+        return self._source_to_dict(updated)
+
+    def toggle_source(self, source_id: int) -> Dict[str, Any]:
+        source = self.repo.get_source(source_id)
+        if source is None:
+            raise IntelligenceServiceError(f"Intelligence source not found: {source_id}")
+        updated = self.repo.set_enabled(source_id, enabled=not source.enabled)
+        if updated is None:
+            raise IntelligenceServiceError(f"Intelligence source not found: {source_id}")
+        return self._source_to_dict(updated)
+
+    def delete_source(self, source_id: int) -> bool:
+        deleted = self.repo.delete_source(source_id)
+        if not deleted:
+            raise IntelligenceServiceError(f"Intelligence source not found: {source_id}")
+        return True
+
     def list_sources(self, **filters: Any) -> Dict[str, Any]:
         rows, total = self.repo.list_sources(**filters)
         return {

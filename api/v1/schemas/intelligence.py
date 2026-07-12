@@ -32,6 +32,17 @@ class IntelligenceSourceTemplateCreateRequest(BaseModel):
     description: Optional[str] = None
 
 
+class IntelligenceSourceUpdateRequest(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=100)
+    url: Optional[str] = Field(None, min_length=1, max_length=1000)
+    source_type: Optional[SourceTypeValue] = None
+    enabled: Optional[bool] = None
+    scope_type: Optional[ScopeTypeValue] = None
+    scope_value: Optional[str] = Field(None, max_length=64)
+    market: Optional[MarketValue] = None
+    description: Optional[str] = None
+
+
 class IntelligenceDefaultSourcesCreateRequest(BaseModel):
     enabled: Optional[bool] = None
 
@@ -51,6 +62,10 @@ class IntelligenceSourceItem(BaseModel):
     last_fetched_at: Optional[str] = None
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
+
+
+class IntelligenceSourceDeleteResponse(BaseModel):
+    deleted: bool
 
 
 class IntelligenceSourceTemplateItem(BaseModel):

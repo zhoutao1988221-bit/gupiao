@@ -20,6 +20,8 @@ from api.v1.schemas.intelligence import (
     IntelligenceSourceTemplateCreateRequest,
     IntelligenceSourceTemplateListResponse,
     IntelligenceSourceTestResponse,
+    IntelligenceSourceUpdateRequest,
+    IntelligenceSourceDeleteResponse,
 )
 from src.services.intelligence_service import IntelligenceService, IntelligenceServiceError
 from src.services.run_diagnostics import sanitize_diagnostic_text
@@ -53,6 +55,46 @@ def create_source(request: IntelligenceSourceCreateRequest) -> IntelligenceSourc
         raise _bad_request(exc)
     except Exception as exc:
         raise _internal_error("Create intelligence source failed", exc)
+
+
+@router.patch("/sources/{source_id}", response_model=IntelligenceSourceItem, responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}, 500: {"model": ErrorResponse}}, summary="Update intelligence source")
+def update_source(source_id: int, request: IntelligenceSourceUpdateRequest) -> IntelligenceSourceItem:
+    try:
+        return IntelligenceSourceItem(**IntelligenceService().update_source(source_id, request.model_dump(exclude_unset=True)))
+    except IntelligenceServiceError as exc:
+        message = str(exc)
+        if "not found" in message.lower():
+            raise _not_found(message)
+        raise _bad_request(exc)
+    except Exception as exc:
+        raise _internal_error("Update intelligence source failed", exc)
+
+
+@router.post("/sources/{source_id}/toggle", response_model=IntelligenceSourceItem, responses={404: {"model": ErrorResponse}, 500: {"model": ErrorResponse}}, summary="Toggle intelligence source enabled state")
+def toggle_source(source_id: int) -> IntelligenceSourceItem:
+    try:
+        return IntelligenceSourceItem(**IntelligenceService().toggle_source(source_id))
+    except IntelligenceServiceError as exc:
+        message = str(exc)
+        if "not found" in message.lower():
+            raise _not_found(message)
+        raise _bad_request(exc)
+    except Exception as exc:
+        raise _internal_error("Toggle intelligence source failed", exc)
+
+
+@router.delete("/sources/{source_id}", response_model=IntelligenceSourceDeleteResponse, responses={404: {"model": ErrorResponse}, 500: {"model": ErrorResponse}}, summary="Delete intelligence source")
+def delete_source(source_id: int) -> IntelligenceSourceDeleteResponse:
+    try:
+        IntelligenceService().delete_source(source_id)
+        return IntelligenceSourceDeleteResponse(deleted=True)
+    except IntelligenceServiceError as exc:
+        message = str(exc)
+        if "not found" in message.lower():
+            raise _not_found(message)
+        raise _bad_request(exc)
+    except Exception as exc:
+        raise _internal_error("Delete intelligence source failed", exc)
 
 
 @router.get("/sources", response_model=IntelligenceSourceListResponse, responses={500: {"model": ErrorResponse}}, summary="List intelligence sources")

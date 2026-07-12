@@ -362,6 +362,46 @@ class AnalysisHistory(Base):
         }
 
 
+class AlphaSiftScreenHistory(Base):
+    """
+    AlphaSift 选股历史记录模型
+
+    保存每次选股结果，支持按策略、市场检索
+    """
+    __tablename__ = 'alphasift_screen_history'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+
+    task_id = Column(String(64), index=True)
+    strategy = Column(String(64), index=True)
+    market = Column(String(16), index=True)
+    max_results = Column(Integer, default=20)
+
+    candidates_json = Column(Text)
+    meta_json = Column(Text)
+
+    llm_ranked = Column(Boolean, default=False)
+
+    created_at = Column(DateTime, default=datetime.now, index=True)
+
+    __table_args__ = (
+        Index('ix_screen_strategy_time', 'strategy', 'created_at'),
+    )
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            'id': self.id,
+            'task_id': self.task_id,
+            'strategy': self.strategy,
+            'market': self.market,
+            'max_results': self.max_results,
+            'candidates_json': self.candidates_json,
+            'meta_json': self.meta_json,
+            'llm_ranked': self.llm_ranked,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+        }
+
+
 class BacktestResult(Base):
     """单条分析记录的回测结果。"""
 
@@ -2170,6 +2210,116 @@ class DatabaseManager(metaclass=_DatabaseManagerMeta):
         with self.get_session() as session:
             result = session.execute(
                 select(AnalysisHistory).where(AnalysisHistory.id == record_id)
+            ).scalars().first()
+            return result
+
+    def save_screen_history(
+        self,
+        task_id: str,
+        strategy: str,
+        market: str,
+        max_results: int,
+        candidates: List[Dict[str, Any]],
+        meta: Dict[str, Any],
+        llm_ranked: bool = False,
+    ) -> int:
+        """
+        保存 AlphaSift 选股历史记录。
+
+        Returns:
+            新保存的记录 ID；保存失败返回 0。
+        """
+        if not candidates:
+            return 0
+
+        candidates_json = self._safe_json_dumps(candidates)
+        meta_json = self._safe_json_dumps(meta)
+
+        try:
+            with self.get_session() as session:
+                today = date.today()
+                existing = session.execute(
+                    select(AlphaSiftScreenHistory).where(
+                        AlphaSiftScreenHistory.strategy == strategy,
+                        AlphaSiftScreenHistory.market == market,
+                        func.date(AlphaSiftScreenHistory.created_at) == today,
+                    )
+                ).scalars().first()
+
+                if existing:
+                    existing.task_id = task_id
+                    existing.max_results = max_results
+                    existing.candidates_json = candidates_json
+                    existing.meta_json = meta_json
+                    existing.llm_ranked = llm_ranked
+                else:
+                    history = AlphaSiftScreenHistory(
+                        task_id=task_id,
+                        strategy=strategy,
+                        market=market,
+                        max_results=max_results,
+                        candidates_json=candidates_json,
+                        meta_json=meta_json,
+                        llm_ranked=llm_ranked,
+                    )
+                    session.add(history)
+
+                session.commit()
+                return existing.id if existing else history.id
+        except Exception as e:
+            logger.error(f"保存选股历史失败: {e}")
+            return 0
+
+    def get_screen_history_list(
+        self,
+        strategy: Optional[str] = None,
+        market: Optional[str] = None,
+        days: int = 30,
+        limit: int = 20,
+    ) -> List[AlphaSiftScreenHistory]:
+        """
+        查询选股历史记录列表。
+
+        Args:
+            strategy: 策略筛选
+            market: 市场筛选
+            days: 时间范围（天）
+            limit: 返回数量限制
+
+        Returns:
+            选股历史记录列表（按创建时间倒序）
+        """
+        cutoff_date = datetime.now() - timedelta(days=days)
+
+        with self.get_session() as session:
+            conditions = [AlphaSiftScreenHistory.created_at >= cutoff_date]
+
+            if strategy:
+                conditions.append(AlphaSiftScreenHistory.strategy == strategy)
+            if market:
+                conditions.append(AlphaSiftScreenHistory.market == market)
+
+            result = session.execute(
+                select(AlphaSiftScreenHistory)
+                .where(and_(*conditions))
+                .order_by(desc(AlphaSiftScreenHistory.created_at))
+                .limit(limit)
+            ).scalars().all()
+            return list(result)
+
+    def get_screen_history_by_id(self, record_id: int) -> Optional[AlphaSiftScreenHistory]:
+        """
+        根据数据库主键 ID 查询单条选股历史记录。
+
+        Args:
+            record_id: 选股历史记录的主键 ID
+
+        Returns:
+            AlphaSiftScreenHistory 对象，不存在返回 None
+        """
+        with self.get_session() as session:
+            result = session.execute(
+                select(AlphaSiftScreenHistory).where(AlphaSiftScreenHistory.id == record_id)
             ).scalars().first()
             return result
 

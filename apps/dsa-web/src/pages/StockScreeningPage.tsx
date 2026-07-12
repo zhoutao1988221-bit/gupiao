@@ -35,6 +35,7 @@ import {
   type AlphaSiftHotspotsResponse,
   type AlphaSiftScreenResponse,
   type AlphaSiftScreenTaskStatus,
+  type AlphaSiftScreenHistoryItem,
   type AlphaSiftStrategy,
 } from '../api/alphasift';
 import { formatParsedApiError, getParsedApiError, toApiErrorMessage, type ParsedApiError } from '../api/error';
@@ -475,6 +476,9 @@ const StockScreeningPage: React.FC = () => {
   const [activeTaskId, setActiveTaskId] = useState<string | null>(restoredTask?.taskId ?? null);
   const [taskProgress, setTaskProgress] = useState(restoredTask?.taskId ? 10 : 0);
   const [taskMessage, setTaskMessage] = useState(restoredTask?.taskId ? '正在恢复选股任务状态...' : '');
+  const [screenHistory, setScreenHistory] = useState<AlphaSiftScreenHistoryItem[]>([]);
+  const [loadingScreenHistory, setLoadingScreenHistory] = useState(false);
+  const [screenHistoryError, setScreenHistoryError] = useState('');
 
   const selectedStrategy = useMemo(() => strategies.find((item) => item.id === strategy), [strategies, strategy]);
   const selectedStrategyTitle = selectedStrategy?.name || selectedStrategy?.title || '自定义策略';
@@ -491,8 +495,13 @@ const StockScreeningPage: React.FC = () => {
   const statusText = isScreeningEnabled ? '选股已开启' : '选股未开启';
 
   const applyScreenResult = useCallback((result: AlphaSiftScreenResponse) => {
-    const nextCandidates = result.candidates || [];
-    setScreenMeta(result);
+    const nextCandidates = (result.candidates || []).reduce((acc, item) => {
+      if (!acc.some((existing) => existing.code === item.code)) {
+        acc.push(item);
+      }
+      return acc;
+    }, [] as AlphaSiftCandidate[]);
+    setScreenMeta({ ...result, candidates: nextCandidates, candidateCount: nextCandidates.length });
     setCandidates(nextCandidates);
     setExpandedCode(nextCandidates[0]?.code ?? null);
   }, []);
@@ -562,6 +571,41 @@ const StockScreeningPage: React.FC = () => {
     } finally {
       setLoadingStrategies(false);
     }
+  }, []);
+
+  const loadScreenHistory = useCallback(async () => {
+    setLoadingScreenHistory(true);
+    try {
+      setScreenHistoryError('');
+      const result = await alphasiftApi.getScreenHistory({ days: 30, limit: 10 });
+      setScreenHistory(result.history || []);
+    } catch (err) {
+      setScreenHistory([]);
+      setScreenHistoryError(err instanceof Error ? err.message : '选股历史加载失败');
+    } finally {
+      setLoadingScreenHistory(false);
+    }
+  }, []);
+
+  const applyScreenHistory = useCallback((historyItem: AlphaSiftScreenHistoryItem) => {
+    setCandidates(historyItem.candidates || []);
+    const meta = historyItem.meta || {};
+    setScreenMeta({
+      enabled: true,
+      candidates: historyItem.candidates || [],
+      candidateCount: historyItem.candidates?.length || 0,
+      strategy: historyItem.strategy,
+      market: historyItem.market,
+      llmRanked: historyItem.llmRanked,
+      llmParseErrors: meta.llmParseErrors as string[] | undefined,
+      warnings: meta.warnings as string[] | undefined,
+      sourceErrors: meta.sourceErrors as string[] | undefined,
+    });
+    setStrategy(historyItem.strategy);
+    setMarket(historyItem.market);
+    setMaxResults(historyItem.maxResults);
+    setExpandedCode(historyItem.candidates?.[0]?.code ?? null);
+    setError('');
   }, []);
 
   const loadHotspots = useCallback(async (refresh = false) => {
@@ -667,6 +711,7 @@ const StockScreeningPage: React.FC = () => {
         if (status.enabled && status.available) {
           void loadStrategies();
           void loadHotspots(false);
+          void loadScreenHistory();
         }
       })
       .catch(() => {
@@ -678,7 +723,7 @@ const StockScreeningPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [loadHotspots, loadStrategies]);
+  }, [loadHotspots, loadStrategies, loadScreenHistory]);
 
   useEffect(() => {
     if (!activeTaskId) {
@@ -704,6 +749,7 @@ const StockScreeningPage: React.FC = () => {
         if (task.result) {
           applyScreenResult(task.result);
           setError('');
+          void loadScreenHistory();
         } else {
           setError('选股任务已完成，但服务端未返回候选结果。');
           setCandidates([]);
@@ -1233,6 +1279,85 @@ const StockScreeningPage: React.FC = () => {
             运行选股
           </Button>
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card/95 p-4 shadow-soft-card">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-amber-500/10 text-amber-500">
+              <Clock3 className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">选股历史记录</h2>
+              <p className="mt-1 text-xs text-secondary-text">最近的选股结果会自动保存，可随时查看和加载。</p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            isLoading={loadingScreenHistory}
+            loadingText="刷新中..."
+            onClick={() => void loadScreenHistory()}
+          >
+            <RefreshCw className="h-4 w-4" />
+            刷新历史
+          </Button>
+        </div>
+
+        {screenHistoryError ? (
+          <p className="mt-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning">
+            {screenHistoryError}
+          </p>
+        ) : null}
+
+        {screenHistory.length === 0 ? (
+          <div className="mt-3 rounded-xl border border-dashed border-border bg-surface/70 px-4 py-4 text-sm text-secondary-text">
+            暂无选股历史记录，运行一次选股后会自动保存。
+          </div>
+        ) : (
+          <div className="mt-3 grid gap-2">
+            {screenHistory.map((item) => {
+              const date = new Date(item.createdAt);
+              const dateStr = date.toLocaleString('zh-CN', {
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+              });
+              const strategyItem = strategies.find((s) => s.id === item.strategy);
+              const strategyName = strategyItem?.name || strategyItem?.title || item.strategy;
+              return (
+                <button
+                  key={item.id}
+                  className="w-full rounded-xl border border-border/80 bg-surface/70 px-4 py-3 text-left transition-all hover:border-cyan/45 hover:bg-hover/70"
+                  type="button"
+                  onClick={() => applyScreenHistory(item)}
+                >
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-3">
+                      <span className="rounded-md bg-cyan/10 px-2 py-0.5 text-xs font-semibold text-cyan">
+                        {strategyName}
+                      </span>
+                      <span className="text-xs text-secondary-text">
+                        {MARKETS.find((m) => m.id === item.market)?.label} · 返回{item.maxResults}股
+                      </span>
+                      {item.llmRanked ? (
+                        <span className="rounded-md bg-green-500/10 px-2 py-0.5 text-xs font-semibold text-green-500">
+                          LLM已重排
+                        </span>
+                      ) : (
+                        <span className="rounded-md bg-orange-500/10 px-2 py-0.5 text-xs font-semibold text-orange-500">
+                          LLM未重排
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs text-secondary-text">{dateStr}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <section className="rounded-2xl border border-border bg-card/95 p-4 shadow-soft-card">

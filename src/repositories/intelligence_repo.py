@@ -94,6 +94,57 @@ class IntelligenceRepository:
             row.updated_at = datetime.now()
             session.commit()
 
+    def update_source(
+        self,
+        source_id: int,
+        fields: Dict[str, Any],
+    ) -> Optional[IntelligenceSource]:
+        """Partially update an intelligence source. Only provided fields are applied."""
+        with self.db.get_session() as session:
+            row = session.execute(
+                select(IntelligenceSource).where(IntelligenceSource.id == source_id).limit(1)
+            ).scalar_one_or_none()
+            if row is None:
+                return None
+            for key, value in fields.items():
+                if hasattr(row, key):
+                    setattr(row, key, value)
+            row.updated_at = datetime.now()
+            session.commit()
+            session.refresh(row)
+            return row
+
+    def set_enabled(
+        self,
+        source_id: int,
+        *,
+        enabled: bool,
+    ) -> Optional[IntelligenceSource]:
+        """Toggle the enabled flag on an intelligence source."""
+        with self.db.get_session() as session:
+            row = session.execute(
+                select(IntelligenceSource).where(IntelligenceSource.id == source_id).limit(1)
+            ).scalar_one_or_none()
+            if row is None:
+                return None
+            row.enabled = bool(enabled)
+            row.updated_at = datetime.now()
+            session.commit()
+            session.refresh(row)
+            return row
+
+    def delete_source(self, source_id: int) -> bool:
+        """Delete an intelligence source record. Persisted items are retained."""
+        with self.db.get_session() as session:
+            row = session.execute(
+                select(IntelligenceSource).where(IntelligenceSource.id == source_id).limit(1)
+            ).scalar_one_or_none()
+            if row is None:
+                return False
+            session.delete(row)
+            session.commit()
+            return True
+
     def upsert_items(self, items: Iterable[Dict[str, Any]]) -> int:
         saved = 0
         with self.db.get_session() as session:

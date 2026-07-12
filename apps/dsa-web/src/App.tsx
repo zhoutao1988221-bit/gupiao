@@ -23,6 +23,9 @@ const DecisionSignalsPage = lazy(() => import('./pages/DecisionSignalsPage'));
 const AlertsPage = lazy(() => import('./pages/AlertsPage'));
 const TokenUsagePage = lazy(() => import('./pages/TokenUsagePage'));
 const StockScreeningPage = lazy(() => import('./pages/StockScreeningPage'));
+const HotNewsPage = lazy(() => import('./pages/HotNewsPage'));
+const StrategiesPage = lazy(() => import('./pages/StrategiesPage'));
+const PipelinePage = lazy(() => import('./pages/PipelinePage'));
 
 const AppContent: React.FC = () => {
   const location = useLocation();
@@ -86,6 +89,9 @@ const AppContent: React.FC = () => {
         <Route path="/screening" element={<StockScreeningPage />} />
         <Route path="/backtest" element={<BacktestPage />} />
         <Route path="/alerts" element={<AlertsPage />} />
+        <Route path="/hot-news" element={<HotNewsPage />} />
+        <Route path="/strategies" element={<StrategiesPage />} />
+        <Route path="/pipeline" element={<PipelinePage />} />
         <Route path="/usage" element={<TokenUsagePage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />
